@@ -1,0 +1,6 @@
+# Sample requirements file with packages that have known historical CVEs.
+# Used by depaudit's test suite — do NOT install in a real environment.
+requests==2.19.0
+urllib3==1.24.1
+flask==0.12.2
+pyyaml==5.3

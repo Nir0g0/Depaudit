@@ -1,0 +1,7 @@
+# Recent versions used to verify the "no vulnerabilities" code path.
+requests==2.31.0
+flask==3.0.0
+
+# Comment-only line and a -r include should be skipped.
+-r other-requirements.txt
+unpinned-package

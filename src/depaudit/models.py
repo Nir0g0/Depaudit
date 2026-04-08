@@ -1,0 +1,48 @@
+"""Pydantic data models for depaudit."""
+
+from __future__ import annotations
+
+from pydantic import BaseModel, ConfigDict, Field
+
+SEVERITY_ORDER: dict[str, int] = {
+    "UNKNOWN": 0,
+    "LOW": 1,
+    "MEDIUM": 2,
+    "HIGH": 3,
+    "CRITICAL": 4,
+}
+
+
+class Dependency(BaseModel):
+    """A single declared dependency from a manifest file."""
+
+    model_config = ConfigDict(frozen=True)
+
+    name: str
+    version: str | None = None
+    ecosystem: str  # "PyPI" or "npm"
+    source_file: str
+
+
+class Vulnerability(BaseModel):
+    """A vulnerability advisory affecting a dependency."""
+
+    id: str
+    summary: str = ""
+    severity: str = "UNKNOWN"
+    fixed_version: str | None = None
+    reference_url: str | None = None
+
+    def severity_rank(self) -> int:
+        return SEVERITY_ORDER.get(self.severity.upper(), 0)
+
+
+class ScanResult(BaseModel):
+    """Result of scanning a single dependency."""
+
+    dependency: Dependency
+    vulnerabilities: list[Vulnerability] = Field(default_factory=list)
+
+    @property
+    def is_vulnerable(self) -> bool:
+        return len(self.vulnerabilities) > 0
