@@ -11,6 +11,7 @@ import typer
 from rich.console import Console
 
 from depaudit import __version__
+from depaudit.cache import Cache, default_db_path
 from depaudit.models import SEVERITY_ORDER, Dependency, ScanResult
 from depaudit.parsers import (
     ALL_PARSERS,
@@ -28,6 +29,9 @@ app = typer.Typer(
     no_args_is_help=True,
     add_completion=False,
 )
+
+cache_app = typer.Typer(help="Manage the local scan cache.", no_args_is_help=True)
+app.add_typer(cache_app, name="cache")
 
 console = Console()
 err_console = Console(stderr=True)
@@ -123,9 +127,9 @@ def _filter_results_by_severity(
 
 
 async def _run_scan(
-    deps: list[Dependency], *, verbose: bool
+    deps: list[Dependency], *, verbose: bool, cache: Cache | None
 ) -> list[ScanResult]:
-    async with OSVScanner(verbose=verbose) as scanner:
+    async with OSVScanner(verbose=verbose, cache=cache) as scanner:
         return await scanner.scan(deps)
 
 
@@ -163,6 +167,11 @@ def scan(
         dir_okay=False,
         resolve_path=True,
         help="Scan a specific manifest file instead of auto-detecting one in PATH.",
+    ),
+    no_cache: bool = typer.Option(
+        False,
+        "--no-cache",
+        help="Bypass the local cache and always fetch fresh data from OSV.",
     ),
 ) -> None:
     """Scan a project directory for vulnerable dependencies."""
@@ -230,14 +239,39 @@ def scan(
         console.print("[yellow]No pinned dependencies to scan.[/yellow]")
         raise typer.Exit(code=0)
 
+    cache: Cache | None = None if no_cache else Cache()
     try:
-        results = asyncio.run(_run_scan(pinned, verbose=verbose))
+        results = asyncio.run(
+            _run_scan(pinned, verbose=verbose, cache=cache)
+        )
     except OSVError as exc:
         err_console.print(f"[red]error:[/red] {exc}")
         raise typer.Exit(code=2) from exc
+    finally:
+        if cache is not None:
+            cache.close()
 
     results = _filter_results_by_severity(results, severity)
     render_results(results, console=console)
 
     has_vulns = any(r.is_vulnerable for r in results)
     raise typer.Exit(code=1 if has_vulns else 0)
+
+
+@cache_app.command("clear")
+def cache_clear() -> None:
+    """Delete every entry in the local cache."""
+    with Cache() as cache:
+        cache.clear()
+    console.print(f"[green]Cleared cache at {default_db_path()}[/green]")
+
+
+@cache_app.command("stats")
+def cache_stats() -> None:
+    """Show how much data is currently cached."""
+    with Cache() as cache:
+        info = cache.stats()
+    console.print(f"[bold]Cache location:[/bold] {default_db_path()}")
+    console.print(f"  Vulnerability entries: {info['vuln_entries']}")
+    console.print(f"  Registry entries:      {info['registry_entries']}")
+    console.print(f"  DB size:               {info['db_size_kb']} KB")
