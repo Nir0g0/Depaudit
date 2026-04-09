@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import httpx
 import pytest
 import respx
 
+from depaudit.cache import Cache
 from depaudit.models import Dependency
 from depaudit.scanners.osv import (
     OSV_BATCH_URL,
@@ -174,3 +177,103 @@ async def test_severity_falls_back_to_unknown_when_missing() -> None:
     vuln = results[0].vulnerabilities[0]
     assert vuln.severity == "UNKNOWN"
     assert vuln.fixed_version is None
+
+
+# ---------------------------------------------------------------------------
+# Cache integration
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.asyncio
+@respx.mock
+async def test_cache_hit_skips_http(tmp_path: Path) -> None:
+    """A warm cache should eliminate all HTTP traffic for that dep."""
+    cache = Cache(db_path=tmp_path / "cache.db")
+    # Seed the cache with a full OSV-shaped response.
+    cache.set_vuln("requests", "2.19.0", "PyPI", {"vulns": [VULN_PAYLOAD]})
+
+    # Set up routes that would fail if hit — asserting call_count == 0 later.
+    batch_route = respx.post(OSV_BATCH_URL).mock(
+        return_value=httpx.Response(500, json={})
+    )
+    query_route = respx.post(OSV_QUERY_URL).mock(
+        return_value=httpx.Response(500, json={})
+    )
+
+    async with OSVScanner(cache=cache) as scanner:
+        results = await scanner.scan([_dep("requests", "2.19.0")])
+
+    cache.close()
+
+    assert batch_route.call_count == 0
+    assert query_route.call_count == 0
+    assert len(results) == 1
+    assert results[0].is_vulnerable
+    assert results[0].vulnerabilities[0].id == "GHSA-test-1234"
+
+
+@pytest.mark.asyncio
+@respx.mock
+async def test_cache_miss_populates_cache(tmp_path: Path) -> None:
+    """A successful fetch should store the full response for next time."""
+    cache = Cache(db_path=tmp_path / "cache.db")
+    respx.post(OSV_BATCH_URL).mock(
+        return_value=httpx.Response(
+            200, json={"results": [{"vulns": [{"id": "GHSA-test-1234"}]}]}
+        )
+    )
+    respx.post(OSV_QUERY_URL).mock(
+        return_value=httpx.Response(200, json={"vulns": [VULN_PAYLOAD]})
+    )
+
+    async with OSVScanner(cache=cache) as scanner:
+        await scanner.scan([_dep("requests", "2.19.0")])
+
+    cached = cache.get_vuln("requests", "2.19.0", "PyPI")
+    cache.close()
+
+    assert cached is not None
+    assert cached["vulns"][0]["id"] == "GHSA-test-1234"
+
+
+@pytest.mark.asyncio
+@respx.mock
+async def test_cache_stores_no_vulns_verdict(tmp_path: Path) -> None:
+    """Packages with no vulns should be cached so later scans skip HTTP."""
+    cache = Cache(db_path=tmp_path / "cache.db")
+    respx.post(OSV_BATCH_URL).mock(
+        return_value=httpx.Response(200, json={"results": [{}]})
+    )
+
+    async with OSVScanner(cache=cache) as scanner:
+        await scanner.scan([_dep("requests", "9.9.9")])
+
+    cached = cache.get_vuln("requests", "9.9.9", "PyPI")
+    cache.close()
+
+    assert cached == {"vulns": []}
+
+
+@pytest.mark.asyncio
+@respx.mock
+async def test_mixed_cache_hits_and_misses(tmp_path: Path) -> None:
+    """Cached deps are skipped; uncached deps still go through the batch pipeline."""
+    cache = Cache(db_path=tmp_path / "cache.db")
+    cache.set_vuln("requests", "2.19.0", "PyPI", {"vulns": [VULN_PAYLOAD]})
+
+    # Only `flask` should reach the HTTP layer.
+    batch_route = respx.post(OSV_BATCH_URL).mock(
+        return_value=httpx.Response(200, json={"results": [{}]})
+    )
+
+    async with OSVScanner(cache=cache) as scanner:
+        results = await scanner.scan(
+            [_dep("requests", "2.19.0"), _dep("flask", "3.0.0")]
+        )
+
+    cache.close()
+
+    # Exactly one batch call, for exactly one dep (flask).
+    assert batch_route.call_count == 1
+    assert results[0].is_vulnerable  # requests — from cache
+    assert not results[1].is_vulnerable  # flask — from HTTP

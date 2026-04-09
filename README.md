@@ -24,9 +24,9 @@ A focused exercise in shipping a small, well-tested Python tool end to end:
 - **Boundary discipline.** Pydantic models guard the inside of the program;
   network responses are normalized once at the OSV client, never leaked into
   the rendering layer.
-- **Test posture.** 48 tests covering parsers, models, the CLI, and the OSV
-  client (with `respx` mocking the HTTP layer so the suite is hermetic and
-  fast).
+- **Test posture.** 67 tests covering parsers, models, the CLI, the SQLite
+  cache, and the OSV client (with `respx` mocking the HTTP layer so the suite
+  is hermetic and fast).
 - **Opinionated tooling.** Typer for the CLI, Rich for output, ruff for lint,
   GitHub Actions across Python 3.11 / 3.12 / 3.13.
 
@@ -96,6 +96,7 @@ depaudit scan [PATH] [OPTIONS]
 | `--file`, `-f PATH`                     | Scan a specific manifest file instead of auto-detecting  |
 | `--severity {critical|high|medium|low}` | Only show advisories at or above the given severity      |
 | `--ecosystem {pypi|npm|auto}`           | Force the ecosystem instead of auto-detecting            |
+| `--no-cache`                            | Bypass the local cache and always fetch fresh OSV data   |
 | `--verbose`                             | Show parser selection and API call debug info            |
 | `--version`                             | Print the depaudit version                               |
 | `--help`                                | Show help                                                |
@@ -105,6 +106,19 @@ Exit codes:
 - `0` — no known vulnerabilities found
 - `1` — vulnerabilities found (or parser/usage error)
 - `2` — OSV API error / network failure
+
+### Cache
+
+OSV responses are cached locally in a small SQLite database at
+`~/.depaudit/cache.db` so repeat scans of the same project don't re-hit the
+network. Vulnerability entries have a 1-hour TTL; registry lookups have a
+6-hour TTL. The cache is created lazily on first scan.
+
+```bash
+depaudit cache stats      # show entry counts, location, and DB size
+depaudit cache clear      # drop every cached entry
+depaudit scan . --no-cache  # bypass the cache for one run
+```
 
 ## Supported manifests
 
@@ -118,18 +132,21 @@ auto-detects every supported manifest in the directory and merges the results.
 
 ## How it works
 
-For each pinned dependency, depaudit issues a batch request to OSV's
-`/v1/querybatch` endpoint, then fetches the full advisory record for any
-packages with hits via `/v1/query`. Requests are made concurrently with
-`httpx.AsyncClient` and retried on transient errors. Severities are normalized
-to a single `CRITICAL / HIGH / MEDIUM / LOW / UNKNOWN` scale so the renderer
-can color-code them consistently.
+For each pinned dependency, depaudit first checks the local SQLite cache. On
+a miss, it issues a batch request to OSV's `/v1/querybatch` endpoint, then
+fetches the full advisory record for any packages with hits via `/v1/query`.
+Requests are made concurrently with `httpx.AsyncClient` and retried on
+transient errors, and the full response (including "no vulnerabilities"
+verdicts) is written back to the cache so the next scan can skip the network
+entirely. Severities are normalized to a single
+`CRITICAL / HIGH / MEDIUM / LOW / UNKNOWN` scale so the renderer can
+color-code them consistently.
 
 ## Development
 
 ```bash
 pip install -e ".[dev]"
-pytest               # 48 tests, ~8s
+pytest               # 67 tests, ~8s
 ruff check .         # lint
 ```
 
