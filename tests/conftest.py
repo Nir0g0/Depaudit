@@ -1,4 +1,4 @@
-"""Shared pytest fixtures for depaudit tests."""
+"""Shared pytest fixtures for auditr tests."""
 
 from __future__ import annotations
 

@@ -7,8 +7,8 @@ from pathlib import Path
 
 from packaging.requirements import InvalidRequirement, Requirement
 
-from depaudit.models import Dependency
-from depaudit.parsers.base import BaseParser
+from auditr.models import Dependency
+from auditr.parsers.base import BaseParser
 
 FILENAME = "requirements.txt"
 

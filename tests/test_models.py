@@ -1,11 +1,11 @@
-"""Tests for the depaudit pydantic models."""
+"""Tests for the auditr pydantic models."""
 
 from __future__ import annotations
 
 import pytest
 from pydantic import ValidationError
 
-from depaudit.models import Dependency, ScanResult, Vulnerability
+from auditr.models import Dependency, ScanResult, Vulnerability
 
 
 class TestDependency:

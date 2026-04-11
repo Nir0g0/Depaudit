@@ -47,5 +47,5 @@ jobs:
         with:
           python-version: "3.12"
       - run: python -m pip install -e .
-      - run: depaudit --version
-      - run: depaudit scan --help
+      - run: auditr --version
+      - run: auditr scan --help

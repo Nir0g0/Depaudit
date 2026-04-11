@@ -6,8 +6,8 @@ import json
 import re
 from pathlib import Path
 
-from depaudit.models import Dependency
-from depaudit.parsers.base import BaseParser
+from auditr.models import Dependency
+from auditr.parsers.base import BaseParser
 
 PACKAGE_JSON = "package.json"
 PACKAGE_LOCK = "package-lock.json"
@@ -43,10 +43,10 @@ class PackageJsonParser(BaseParser):
 
     def parse_file(self, path: Path) -> list[Dependency]:
         # Handle three input shapes:
-        #   1. The canonical package.json — also pick up a sibling lockfile.
-        #   2. A package-lock.json — use the sibling package.json if present,
+        #   1. The canonical package.json - also pick up a sibling lockfile.
+        #   2. A package-lock.json - use the sibling package.json if present,
         #      otherwise read the lockfile alone.
-        #   3. Any other package*.json (e.g. a renamed fixture) — treat the
+        #   3. Any other package*.json (e.g. a renamed fixture) - treat the
         #      file itself as the manifest, no lockfile lookup.
         if path.name == PACKAGE_LOCK:
             sibling = path.parent / PACKAGE_JSON

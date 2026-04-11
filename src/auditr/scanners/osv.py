@@ -8,7 +8,8 @@ from typing import Any
 
 import httpx
 
-from depaudit.models import Dependency, ScanResult, Vulnerability
+from auditr.cache import Cache
+from auditr.models import Dependency, ScanResult, Vulnerability
 
 logger = logging.getLogger(__name__)
 
@@ -122,11 +123,13 @@ class OSVScanner:
         *,
         timeout: float = 30.0,
         verbose: bool = False,
+        cache: Cache | None = None,
     ) -> None:
         self._client = client
         self._owns_client = client is None
         self._timeout = timeout
         self.verbose = verbose
+        self.cache = cache
 
     async def __aenter__(self) -> OSVScanner:
         if self._client is None:
@@ -140,7 +143,13 @@ class OSVScanner:
             self._client = None
 
     async def scan(self, dependencies: list[Dependency]) -> list[ScanResult]:
-        """Return a ScanResult per dependency, in input order."""
+        """Return a ScanResult per dependency, in input order.
+
+        When a cache is attached, each pinned dependency is checked against it
+        first. Cache hits skip HTTP entirely. Remaining deps are batched to
+        ``/v1/querybatch`` and, for any hits, resolved with ``/v1/query`` -
+        with the full response stored back in the cache for next time.
+        """
         if not dependencies:
             return []
 
@@ -150,18 +159,58 @@ class OSVScanner:
             client = httpx.AsyncClient(timeout=self._timeout)
             owns = True
         try:
-            scannable_idx = [
-                i for i, dep in enumerate(dependencies) if dep.version
-            ]
-            scannable_deps = [dependencies[i] for i in scannable_idx]
+            # Pre-fill the result list. Unpinned deps get an empty result, cache
+            # hits get finalized on the spot, and misses leave a placeholder
+            # that the HTTP pass will overwrite.
+            results: list[ScanResult] = []
+            miss_indices: list[int] = []
+            miss_deps: list[Dependency] = []
 
-            results: list[ScanResult] = [
-                ScanResult(dependency=dep, vulnerabilities=[]) for dep in dependencies
-            ]
+            for dep in dependencies:
+                if not dep.version:
+                    results.append(ScanResult(dependency=dep, vulnerabilities=[]))
+                    continue
 
-            for start in range(0, len(scannable_deps), BATCH_SIZE):
-                chunk_deps = scannable_deps[start : start + BATCH_SIZE]
-                chunk_indices = scannable_idx[start : start + BATCH_SIZE]
+                cached = None
+                if self.cache is not None:
+                    cached = self.cache.get_vuln(dep.name, dep.version, dep.ecosystem)
+
+                if cached is not None:
+                    if self.verbose:
+                        logger.info(
+                            "cache hit: %s==%s (%s)",
+                            dep.name,
+                            dep.version,
+                            dep.ecosystem,
+                        )
+                    vulns = [
+                        _vuln_from_payload(v, dep.name)
+                        for v in (cached.get("vulns") or [])
+                    ]
+                    results.append(
+                        ScanResult(dependency=dep, vulnerabilities=vulns)
+                    )
+                    continue
+
+                if self.verbose and self.cache is not None:
+                    logger.info(
+                        "cache miss: %s==%s (%s)",
+                        dep.name,
+                        dep.version,
+                        dep.ecosystem,
+                    )
+                results.append(ScanResult(dependency=dep, vulnerabilities=[]))
+                miss_indices.append(len(results) - 1)
+                miss_deps.append(dep)
+
+            # Nothing to fetch - either everything was cached or everything
+            # was unpinned.
+            if not miss_deps:
+                return results
+
+            for start in range(0, len(miss_deps), BATCH_SIZE):
+                chunk_deps = miss_deps[start : start + BATCH_SIZE]
+                chunk_indices = miss_indices[start : start + BATCH_SIZE]
                 batch_payload = {
                     "queries": [
                         {
@@ -186,6 +235,15 @@ class OSVScanner:
                     target_index = chunk_indices[offset]
                     vuln_stubs = (entry or {}).get("vulns") or []
                     if not vuln_stubs:
+                        # Remember the "no vulns" verdict so the next scan
+                        # skips even the batch call.
+                        if self.cache is not None and dep.version is not None:
+                            self.cache.set_vuln(
+                                dep.name,
+                                dep.version,
+                                dep.ecosystem,
+                                {"vulns": []},
+                            )
                         continue
                     full = await self._fetch_full_vulns(client, dep)
                     results[target_index] = ScanResult(
@@ -205,6 +263,10 @@ class OSVScanner:
             "version": dep.version,
         }
         data = await self._post_with_retry(client, OSV_QUERY_URL, payload)
+        if self.cache is not None and dep.version is not None:
+            self.cache.set_vuln(
+                dep.name, dep.version, dep.ecosystem, data or {"vulns": []}
+            )
         vulns = (data or {}).get("vulns") or []
         return [_vuln_from_payload(v, dep.name) for v in vulns]
 

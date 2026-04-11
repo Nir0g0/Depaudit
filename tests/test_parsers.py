@@ -4,9 +4,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from depaudit.parsers.package_json import PackageJsonParser
-from depaudit.parsers.pyproject import PyProjectParser
-from depaudit.parsers.requirements import RequirementsParser
+from auditr.parsers.package_json import PackageJsonParser
+from auditr.parsers.pyproject import PyProjectParser
+from auditr.parsers.requirements import RequirementsParser
 
 
 def _names(deps) -> list[str]:

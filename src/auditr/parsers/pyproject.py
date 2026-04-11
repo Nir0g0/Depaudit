@@ -7,9 +7,9 @@ from pathlib import Path
 
 from packaging.requirements import InvalidRequirement, Requirement
 
-from depaudit.models import Dependency
-from depaudit.parsers.base import BaseParser
-from depaudit.parsers.requirements import _extract_pinned_version
+from auditr.models import Dependency
+from auditr.parsers.base import BaseParser
+from auditr.parsers.requirements import _extract_pinned_version
 
 FILENAME = "pyproject.toml"
 

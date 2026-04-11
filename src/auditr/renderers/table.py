@@ -6,7 +6,7 @@ from rich.console import Console
 from rich.table import Table
 from rich.text import Text
 
-from depaudit.models import ScanResult
+from auditr.models import ScanResult
 
 SEVERITY_COLORS: dict[str, str] = {
     "CRITICAL": "red",
@@ -43,7 +43,7 @@ def render_results(
     if not vulnerable:
         console.print(
             Text(
-                f"\u2713 No known vulnerabilities found in {total_packages} packages.",
+                f"OK - No known vulnerabilities found in {total_packages} packages.",
                 style="bold green",
             )
         )

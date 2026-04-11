@@ -1,9 +1,9 @@
 """Dependency manifest parsers."""
 
-from depaudit.parsers.base import BaseParser
-from depaudit.parsers.package_json import PackageJsonParser
-from depaudit.parsers.pyproject import PyProjectParser
-from depaudit.parsers.requirements import RequirementsParser
+from auditr.parsers.base import BaseParser
+from auditr.parsers.package_json import PackageJsonParser
+from auditr.parsers.pyproject import PyProjectParser
+from auditr.parsers.requirements import RequirementsParser
 
 ALL_PARSERS: list[type[BaseParser]] = [
     RequirementsParser,

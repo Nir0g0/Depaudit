@@ -1,0 +1,7 @@
+- id: auditr
+  name: auditr dependency scan
+  entry: auditr scan --severity high
+  language: python
+  pass_filenames: false
+  files: (requirements.*\.txt|pyproject\.toml|package\.json|package-lock\.json)$
+  stages: [pre-commit]

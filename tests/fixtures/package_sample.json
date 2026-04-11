@@ -1,7 +1,7 @@
 {
   "name": "sample-project",
   "version": "1.0.0",
-  "description": "Fixture used by depaudit tests.",
+  "description": "Fixture used by auditr tests.",
   "dependencies": {
     "lodash": "^4.17.11",
     "express": "~4.16.0",
