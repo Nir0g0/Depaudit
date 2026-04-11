@@ -147,7 +147,7 @@ class OSVScanner:
 
         When a cache is attached, each pinned dependency is checked against it
         first. Cache hits skip HTTP entirely. Remaining deps are batched to
-        ``/v1/querybatch`` and, for any hits, resolved with ``/v1/query`` —
+        ``/v1/querybatch`` and, for any hits, resolved with ``/v1/query`` -
         with the full response stored back in the cache for next time.
         """
         if not dependencies:
@@ -203,7 +203,7 @@ class OSVScanner:
                 miss_indices.append(len(results) - 1)
                 miss_deps.append(dep)
 
-            # Nothing to fetch — either everything was cached or everything
+            # Nothing to fetch - either everything was cached or everything
             # was unpinned.
             if not miss_deps:
                 return results

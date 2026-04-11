@@ -192,7 +192,7 @@ async def test_cache_hit_skips_http(tmp_path: Path) -> None:
     # Seed the cache with a full OSV-shaped response.
     cache.set_vuln("requests", "2.19.0", "PyPI", {"vulns": [VULN_PAYLOAD]})
 
-    # Set up routes that would fail if hit — asserting call_count == 0 later.
+    # Set up routes that would fail if hit - asserting call_count == 0 later.
     batch_route = respx.post(OSV_BATCH_URL).mock(
         return_value=httpx.Response(500, json={})
     )
@@ -275,5 +275,5 @@ async def test_mixed_cache_hits_and_misses(tmp_path: Path) -> None:
 
     # Exactly one batch call, for exactly one dep (flask).
     assert batch_route.call_count == 1
-    assert results[0].is_vulnerable  # requests — from cache
-    assert not results[1].is_vulnerable  # flask — from HTTP
+    assert results[0].is_vulnerable  # requests - from cache
+    assert not results[1].is_vulnerable  # flask - from HTTP

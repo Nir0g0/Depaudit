@@ -20,7 +20,7 @@ A focused exercise in shipping a small, well-tested Python tool end to end:
   with batched requests, retries, and a clean async context manager.
 - **Pluggable architecture.** A `BaseParser` ABC with three concrete parsers
   (`requirements.txt`, `pyproject.toml`, `package.json`) and a single CLI entry
-  point that dispatches to the right one — easy to extend with new ecosystems.
+  point that dispatches to the right one - easy to extend with new ecosystems.
 - **Boundary discipline.** Pydantic models guard the inside of the program;
   network responses are normalized once at the OSV client, never leaked into
   the rendering layer.
@@ -96,6 +96,9 @@ depaudit scan [PATH] [OPTIONS]
 | `--file`, `-f PATH`                     | Scan a specific manifest file instead of auto-detecting  |
 | `--severity {critical|high|medium|low}` | Only show advisories at or above the given severity      |
 | `--ecosystem {pypi|npm|auto}`           | Force the ecosystem instead of auto-detecting            |
+| `--format {table|json|markdown}`        | Output format (default: `table`)                         |
+| `--output`, `-o PATH`                   | Write report to file (requires `json` or `markdown`)     |
+| `--fix`                                 | Show suggested upgrade commands for vulnerable packages  |
 | `--no-cache`                            | Bypass the local cache and always fetch fresh OSV data   |
 | `--verbose`                             | Show parser selection and API call debug info            |
 | `--version`                             | Print the depaudit version                               |
@@ -103,9 +106,9 @@ depaudit scan [PATH] [OPTIONS]
 
 Exit codes:
 
-- `0` — no known vulnerabilities found
-- `1` — vulnerabilities found (or parser/usage error)
-- `2` — OSV API error / network failure
+- `0` - no known vulnerabilities found
+- `1` - vulnerabilities found (or parser/usage error)
+- `2` - OSV API error / network failure
 
 ### Cache
 
@@ -142,17 +145,28 @@ entirely. Severities are normalized to a single
 `CRITICAL / HIGH / MEDIUM / LOW / UNKNOWN` scale so the renderer can
 color-code them consistently.
 
+## Limitations
+
+depaudit scans dependency **metadata** against known vulnerability databases. It does not:
+
+- Analyze your source code for vulnerabilities
+- Resolve transitive dependencies - it checks what's declared in your manifest files
+- Replace a full security audit or penetration test
+- Guarantee a package is safe just because no CVE exists for it
+
+It's a fast first line of defense, not a complete security solution.
+
 ## Development
 
 ```bash
 pip install -e ".[dev]"
-pytest               # 67 tests, ~8s
+pytest               # ~8s
 ruff check .         # lint
 ```
 
 CI runs the same checks across Python 3.11, 3.12, and 3.13 on every push and
-pull request — see [`.github/workflows/ci.yml`](.github/workflows/ci.yml).
+pull request - see [`.github/workflows/ci.yml`](.github/workflows/ci.yml).
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT - see [LICENSE](LICENSE).
