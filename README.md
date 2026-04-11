@@ -12,23 +12,16 @@ manifests, queries the [OSV vulnerability database](https://osv.dev), and
 prints a colorized report of anything affected by a known advisory. It exits
 non-zero when vulnerabilities are found, so it slots cleanly into CI.
 
-## Why this project
+## Features
 
-A focused exercise in shipping a small, well-tested Python tool end to end:
-
-- **Async I/O at the right scale.** Real concurrent HTTP via `httpx.AsyncClient`,
-  with batched requests, retries, and a clean async context manager.
-- **Pluggable architecture.** A `BaseParser` ABC with three concrete parsers
-  (`requirements.txt`, `pyproject.toml`, `package.json`) and a single CLI entry
-  point that dispatches to the right one - easy to extend with new ecosystems.
-- **Boundary discipline.** Pydantic models guard the inside of the program;
-  network responses are normalized once at the OSV client, never leaked into
-  the rendering layer.
-- **Test posture.** 67 tests covering parsers, models, the CLI, the SQLite
-  cache, and the OSV client (with `respx` mocking the HTTP layer so the suite
-  is hermetic and fast).
-- **Opinionated tooling.** Typer for the CLI, Rich for output, ruff for lint,
-  GitHub Actions across Python 3.11 / 3.12 / 3.13.
+- Scans `requirements.txt`, `pyproject.toml`, `package.json`, and `package-lock.json`
+- Batched async queries to the [OSV](https://osv.dev) vulnerability database with retries
+- Color-coded terminal output with severity ordering (Rich tables)
+- JSON and Markdown output formats for CI integration
+- Local SQLite cache so repeat scans skip the network
+- Diff two manifests to see which vulnerabilities were fixed or introduced
+- Suggested upgrade commands for vulnerable packages
+- Pre-commit hook support
 
 ## Install
 
@@ -121,6 +114,40 @@ network. Vulnerability entries have a 1-hour TTL; registry lookups have a
 depaudit cache stats      # show entry counts, location, and DB size
 depaudit cache clear      # drop every cached entry
 depaudit scan . --no-cache  # bypass the cache for one run
+```
+
+### Compare manifests
+
+Diff two dependency files and see what changed, including which vulnerabilities
+were fixed or introduced:
+
+```bash
+depaudit compare requirements-old.txt requirements-new.txt
+```
+
+### Output formats
+
+```bash
+depaudit scan . --format json                          # structured JSON to stdout
+depaudit scan . --format markdown --output report.md   # write a Markdown report
+```
+
+### Fix suggestions
+
+```bash
+depaudit scan . --fix   # print upgrade commands for vulnerable packages
+```
+
+## Pre-commit hook
+
+Add to your `.pre-commit-config.yaml`:
+
+```yaml
+repos:
+  - repo: https://github.com/Nir0g0/Depaudit
+    rev: v0.2.0
+    hooks:
+      - id: depaudit
 ```
 
 ## Supported manifests

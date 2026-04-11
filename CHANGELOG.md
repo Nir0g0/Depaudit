@@ -16,7 +16,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - SQLite cache for OSV responses at `~/.depaudit/cache.db` (1h TTL)
 - `--no-cache` flag to bypass the local cache
 - `depaudit cache stats` and `depaudit cache clear` subcommands
+- Pre-commit hook support (`.pre-commit-hooks.yaml`)
 - Limitations section in README
+- PyPI trusted publishing workflow
 
 ## [0.1.0] - 2026-04-09
 

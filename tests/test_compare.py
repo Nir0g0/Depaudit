@@ -278,5 +278,4 @@ def test_cross_ecosystem_warning(runner: CliRunner, fake_home: Path) -> None:
     )
     # Should still succeed but warn.
     assert result.exit_code == 0
-    # Warning goes to stderr - CliRunner mixes stdout/stderr by default.
-    assert "Warning" in (result.stdout + (result.stderr or ""))
+    assert "Warning" in result.output
