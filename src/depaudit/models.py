@@ -13,6 +13,11 @@ SEVERITY_ORDER: dict[str, int] = {
 }
 
 
+def normalize_name(name: str) -> str:
+    """Normalize a package name for comparison (PEP 503)."""
+    return name.lower().replace("_", "-")
+
+
 class Dependency(BaseModel):
     """A single declared dependency from a manifest file."""
 
@@ -46,3 +51,25 @@ class ScanResult(BaseModel):
     @property
     def is_vulnerable(self) -> bool:
         return len(self.vulnerabilities) > 0
+
+
+class DependencyDiff(BaseModel):
+    """A version change for a single package between two manifests."""
+
+    name: str
+    ecosystem: str
+    old_version: str
+    new_version: str
+    fixed_vulns: list[Vulnerability] = Field(default_factory=list)
+    new_vulns: list[Vulnerability] = Field(default_factory=list)
+
+
+class CompareResult(BaseModel):
+    """Result of diffing two dependency manifests."""
+
+    source_file: str
+    target_file: str
+    added: list[Dependency] = Field(default_factory=list)
+    removed: list[Dependency] = Field(default_factory=list)
+    changed: list[DependencyDiff] = Field(default_factory=list)
+    unchanged: list[Dependency] = Field(default_factory=list)

@@ -132,7 +132,7 @@ class TestPackageJsonParser:
             assert dep.ecosystem == "npm"
 
     def test_parse_file_accepts_arbitrary_filename(self, tmp_path: Path) -> None:
-        # A renamed package.json (e.g. a fixture) should still parse — the
+        # A renamed package.json (e.g. a fixture) should still parse - the
         # file itself is treated as the manifest.
         odd = tmp_path / "package_sample.json"
         odd.write_text(
