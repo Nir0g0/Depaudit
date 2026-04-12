@@ -2,7 +2,7 @@
 # Binary files are auto-detected and left alone.
 * text=auto eol=lf
 
-# Explicit rules for the file types in this project — keeps things
+# Explicit rules for the file types in this project - keeps things
 # obvious to anyone reading the file.
 *.py     text eol=lf
 *.toml   text eol=lf
@@ -14,7 +14,7 @@
 *.cfg    text eol=lf
 *.ini    text eol=lf
 
-# Common binary extensions — never normalize these.
+# Common binary extensions - never normalize these.
 *.png    binary
 *.jpg    binary
 *.jpeg   binary
